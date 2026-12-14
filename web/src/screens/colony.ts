@@ -134,6 +134,7 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
         try {
           const c = await api.tick(n);
           refresh(c);
+          autosaveCheck(c);
           const tripped = c.lines.filter((l) => l.status === "tripped").map((l) => l.id);
           if (tripped.length && ctx.settings().pauseOnTrip) {
             setSpeed(0);
@@ -148,13 +149,17 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
       }, 1000);
     }
   }
+  // Autosave into the "Autosave" slot every N game minutes while playing.
+  const gameMinutes = (c: Colony) => c.day * 1440 + c.minute;
+  let lastSave = gameMinutes(colony);
+  const autosaveCheck = (c: Colony) => {
+    const every = ctx.settings().autosave;
+    if (every === "off" || gameMinutes(c) - lastSave < Number(every)) return;
+    lastSave = gameMinutes(c);
+    void api.save("Autosave", true).catch(() => undefined);
+  };
   setSpeed(speed);
 
-  // Autosave into the "Autosave" slot while this view is open.
-  const every = ctx.settings().autosave;
-  const autosave = every === "off" ? 0 : window.setInterval(() => {
-    if (ctx.alive()) void api.save("Autosave", true).catch(() => undefined);
-  }, Number(every) * 60_000);
 
   return {
     colony: () => colony,
@@ -162,7 +167,6 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
     setSpeed,
     destroy: () => {
       window.clearInterval(timer);
-      window.clearInterval(autosave);
       window.removeEventListener("keydown", onEsc);
       closeTool?.();
     },

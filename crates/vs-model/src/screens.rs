@@ -9,6 +9,24 @@ use crate::curves;
 use crate::json::{arr, num, obj, Json};
 use crate::rng::SplitMix64;
 
+/// Whole number with comma thousands separators, e.g. 8,200.
+pub fn thousands(v: f64) -> String {
+    let n = v.round() as i64;
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 {
+        format!("-{out}")
+    } else {
+        out
+    }
+}
+
 fn round_to(v: f64, step: f64) -> f64 {
     (v / step).round() * step
 }
@@ -367,7 +385,8 @@ pub fn frequency_json(c: &Colony) -> Json {
         (
             "lesson",
             format!(
-                "Your spare reserve ({reserve:.0} MW) was smaller than the unit that tripped ({lost:.0} MW), so about {people:.0} people lost power for a moment."
+                "Your spare reserve ({reserve:.0} MW) was smaller than the unit that tripped ({lost:.0} MW), so about {} people lost power for a moment.",
+                thousands(people)
             )
             .into(),
         ),
@@ -686,6 +705,15 @@ pub fn reports_json(c: &Colony) -> Json {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thousands_separators() {
+        assert_eq!(thousands(0.0), "0");
+        assert_eq!(thousands(999.0), "999");
+        assert_eq!(thousands(1500.0), "1,500");
+        assert_eq!(thousands(482_300.0), "482,300");
+        assert_eq!(thousands(-1_234_567.0), "-1,234,567");
+    }
 
     #[test]
     fn frequency_cover_adds_up_to_the_lost_unit() {

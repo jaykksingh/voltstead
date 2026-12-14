@@ -13,7 +13,7 @@ export interface Settings {
   mapDetail: "full" | "simple";
   /** Unit for power values in the HUD. */
   units: "MW" | "kW";
-  /** Autosave interval in real minutes while on the colony view. */
+  /** Autosave interval in game minutes while the colony clock runs. */
   autosave: "off" | "5" | "10" | "30";
   /** Interface text size in percent. */
   textSize: 100 | 112 | 125;

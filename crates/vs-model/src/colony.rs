@@ -47,12 +47,13 @@ pub enum Source {
 }
 
 impl Source {
+    /// Listing and stacking order from the design spec.
     pub const ALL: [Source; 5] = [
         Source::Hydro,
-        Source::Wind,
         Source::Solar,
-        Source::Battery,
+        Source::Wind,
         Source::Gas,
+        Source::Battery,
     ];
 
     pub fn key(self) -> &'static str {
@@ -594,8 +595,9 @@ impl Colony {
         if a.id == b.id {
             return Err("a line needs two different substations".into());
         }
-        if !(capacity_mw == 128.0 || capacity_mw == 256.0) {
-            return Err("capacity must be 128 or 256 MW".into());
+        // 33 kV, 66 kV and 132 kV lines.
+        if !(capacity_mw == 64.0 || capacity_mw == 128.0 || capacity_mw == 256.0) {
+            return Err("capacity must be 64, 128 or 256 MW".into());
         }
         let km = a.pos.dist(b.pos) / UNITS_PER_KM;
         let cost = (km * LINE_COST_PER_KM * capacity_mw / 128.0).round() as i64;
@@ -886,6 +888,9 @@ mod tests {
         assert!(c.line_quote("S4", "S4", 128.0).is_err());
         assert!(c.line_quote("S4", "S99", 128.0).is_err());
         assert!(c.line_quote("S4", "S5", 100.0).is_err());
+        let small = c.line_quote("S4", "S5", 64.0).unwrap();
+        let big = c.line_quote("S4", "S5", 256.0).unwrap();
+        assert!((small.cost * 4 - big.cost).abs() <= 2);
     }
 
     #[test]
