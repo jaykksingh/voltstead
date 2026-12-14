@@ -298,7 +298,8 @@ fn api(app: &mut App, method: &str, req: &Request) -> Result<Response, Response>
         }
         ("GET", "/api/scenarios") => ok(screens::scenarios_json()),
         ("GET", "/api/tutorial") => ok(screens::tutorial_json()),
-        ("GET", "/api/reports") => ok(screens::reports_json(&app.colony)),
+        ("GET", "/api/reports") => ok(screens::reports_json(&app.colony)
+            .with("weekly", vs_model::history::weekly_json(&app.colony))),
         ("GET", "/api/saves") => ok(app.saves_json()),
         ("POST", "/api/saves") => {
             let name = clean_name(param(req, "name")?)?;

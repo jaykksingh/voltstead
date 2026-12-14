@@ -8,6 +8,7 @@ pub mod build;
 pub mod checksum;
 pub mod colony;
 pub mod curves;
+pub mod history;
 pub mod json;
 pub mod rng;
 pub mod screens;

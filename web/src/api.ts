@@ -75,6 +75,19 @@ export interface Reports {
   population: number[];
   outages: { day: number; at: string; what: string; people: number; minutes: number }[];
   note: string;
+  weekly: Weekly;
+}
+export interface Weekly {
+  sample: boolean;
+  weeks: { label: string; first_day: number; last_day: number }[];
+  credits_in_k: number[]; credits_out_k: number[]; peak_mw: number[];
+  mix_gwh: { source: SourceKey; gwh: number[] }[];
+  fuel_cost_k: number[];
+  outages: {
+    week: string; first_day: number; last_day: number;
+    areas: { area: string; minutes: number; events: number; longest_min: number; people: number; vs_last_week: number }[];
+  };
+  note: string;
 }
 export interface SaveSlot {
   id: number; name: string; kind: "save" | "replay"; colony: string; seed: number; day: number;
