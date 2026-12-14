@@ -1,0 +1,15 @@
+{
+  "name": "voltstead-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser client for Voltstead, compiled with the TypeScript compiler only",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p web/tsconfig.json",
+    "check": "tsc -p web/tsconfig.json --noEmit",
+    "watch": "tsc -p web/tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
