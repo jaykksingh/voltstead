@@ -45,6 +45,10 @@ export class MapView {
   private hoverPick: Pick | null = null;
   private readonly observer: ResizeObserver;
   onPick: ((p: Pick | null) => void) | null = null;
+  /** When set, clicks go here in world units instead of to onPick. */
+  onClickWorld: ((x: number, y: number) => void) | null = null;
+  /** Extra drawing in world units, after the grid and labels. */
+  overlay: ((g: CanvasRenderingContext2D, time: number) => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly settings: () => Settings) {
     const g = canvas.getContext("2d");
@@ -53,6 +57,11 @@ export class MapView {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     canvas.addEventListener("click", (e) => {
+      if (this.onClickWorld) {
+        const w = this.screenToWorld(e.clientX, e.clientY);
+        this.onClickWorld(w.x, w.y);
+        return;
+      }
       if (!this.cfg.interactive) return;
       this.onPick?.(this.pick(e.clientX, e.clientY));
     });
@@ -79,6 +88,11 @@ export class MapView {
     this.colony = c;
   }
 
+  /** The pointer position in world units, or null when it is off the map. */
+  pointerWorld(): { x: number; y: number } | null {
+    return this.pointer;
+  }
+
   getColony(): Colony | null {
     return this.colony;
   }
@@ -91,6 +105,8 @@ export class MapView {
   reset(): void {
     this.cfg = { ...DEFAULT_CONFIG };
     this.onPick = null;
+    this.onClickWorld = null;
+    this.overlay = null;
     this.canvas.classList.remove("pickable", "crosshair");
   }
 
@@ -201,6 +217,11 @@ export class MapView {
     this.drawLines(c, time);
     this.drawSubstations(c, time);
     this.drawLabels(c);
+    if (this.overlay) {
+      g.save();
+      this.overlay(g, time);
+      g.restore();
+    }
     if (this.cfg.dim > 0) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.fillStyle = `rgba(11, 18, 32, ${this.cfg.dim})`;
@@ -263,7 +284,20 @@ export class MapView {
       g.stroke();
     });
 
-    for (const b of c.buildings) {
+    if (this.settings().mapDetail === "simple") {
+      // Districts as flat areas: one block for the town, one for industry.
+      const area = (kind: "house" | "factory", fill: string, pad: number) => {
+        const bs = c.buildings.filter((b) => b.kind === kind);
+        if (!bs.length) return;
+        const xs = bs.map((b) => b.x), ys = bs.map((b) => b.y);
+        g.fillStyle = fill;
+        roundRect(g, Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + 2 * pad + 16, Math.max(...ys) - Math.min(...ys) + 2 * pad + 12, 6);
+        g.fill();
+      };
+      area("house", "rgba(200, 85, 61, 0.55)", 6);
+      area("factory", "rgba(154, 166, 181, 0.8)", 4);
+    }
+    for (const b of this.settings().mapDetail === "simple" ? [] : c.buildings) {
       if (b.kind === "house") {
         g.fillStyle = WALL; g.fillRect(b.x, b.y, 16, 12);
         g.fillStyle = ROOF; g.fillRect(b.x - 1, b.y - 4, 18, 5);

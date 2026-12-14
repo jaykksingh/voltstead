@@ -6,18 +6,20 @@ import { fmt, h, icon, pct, toast } from "../dom.js";
 import { errorPanel, legend, nav, topbar, topbarFromColony } from "../hud.js";
 import type { Pick } from "../map.js";
 import { loadColor, PALETTES, SOURCE_COLORS } from "../settings.js";
+import { openTool, type ToolId } from "./tools.js";
 
-const TOOLS: [string, string, string][] = [
-  ["House", "M4 11l8-7 8 7v9H4z", "planned"],
-  ["Factory", "M3 20V10l6 4V10l6 4V6h5v14z", "planned"],
-  ["Solar", "M3 15l3-9h12l3 9zM8 6l-1 9M16 6l1 9M4 10h16", "planned"],
-  ["Wind", "M12 12v9M12 12V4M12 12l7 4M12 12l-7 4", "planned"],
-  ["Hydro", "M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z", "planned"],
-  ["Gas plant", "M4 20V11h8v9M12 20V7h4v13M16 20h4V13h-4", "planned"],
-  ["Battery", "M6 7h12v13H6zM10 4h4v3M9 12h6M12 9v6", "planned"],
-  ["Power line", "M6 21V5l6-2 6 2v16M6 9h12M6 14h12", "build"],
-  ["Substation", "M4 6h16v12H4zM9 10l3 3 3-3", "planned"],
-  ["Bulldoze", "M3 17h14l3-5H8zM8 12V7h6", "planned"],
+/** Toolbar: name, icon path, and the tool id ("line" opens the build-line screen). */
+const TOOLS: [string, string, ToolId | "line"][] = [
+  ["House", "M4 11l8-7 8 7v9H4z", "house"],
+  ["Factory", "M3 20V10l6 4V10l6 4V6h5v14z", "factory"],
+  ["Solar", "M3 15l3-9h12l3 9zM8 6l-1 9M16 6l1 9M4 10h16", "solar"],
+  ["Wind", "M12 12v9M12 12V4M12 12l7 4M12 12l-7 4", "wind"],
+  ["Hydro", "M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z", "hydro"],
+  ["Gas plant", "M4 20V11h8v9M12 20V7h4v13M16 20h4V13h-4", "gas"],
+  ["Battery", "M6 7h12v13H6zM10 4h4v3M9 12h6M12 9v6", "battery"],
+  ["Power line", "M6 21V5l6-2 6 2v16M6 9h12M6 14h12", "line"],
+  ["Substation", "M4 6h16v12H4zM9 10l3 3 3-3", "substation"],
+  ["Bulldoze", "M3 17h14l3-5H8zM8 12V7h6", "bulldoze"],
 ];
 
 export interface ColonyHud {
@@ -37,21 +39,54 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
     : colony.lines.some((l) => l.id === "L7") ? { kind: "line", id: "L7" } : null;
   map.configure({ interactive: true, selected, dim: 0 });
 
-  let bar = topbar(topbarFromColony(colony));
+  let bar = topbar(topbarFromColony(colony), ctx.settings());
+  const inspector = h("aside", { class: "panel inspector", "aria-label": "Inspector", "aria-live": "polite", "data-target": "inspector" });
+  let activeTool: ToolId | null = null;
+  let closeTool: (() => void) | null = null;
+  const toolButtons = new Map<string, HTMLButtonElement>();
+  const endTool = () => {
+    closeTool?.();
+    closeTool = null;
+    activeTool = null;
+    toolButtons.forEach((b) => b.setAttribute("aria-pressed", "false"));
+    map.onClickWorld = null;
+    map.overlay = null;
+    map.configure({ interactive: true, buildMode: false });
+    renderInspector();
+  };
+  const startTool = (id: ToolId) => {
+    if (activeTool === id) return endTool();
+    closeTool?.();
+    activeTool = id;
+    toolButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === id)));
+    inspector.replaceChildren();
+    map.configure({ interactive: false });
+    closeTool = openTool(ctx, id, inspector);
+  };
+  // The placement panel asks to close with "tool-close", and reports a
+  // finished build with "tool-built" carrying the updated colony.
+  inspector.addEventListener("tool-close", () => endTool());
+  inspector.addEventListener("tool-built", (e) => {
+    const c = (e as CustomEvent<Colony>).detail;
+    if (c) refresh(c);
+    endTool();
+  });
+  const onEsc = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && activeTool) endTool();
+  };
+  window.addEventListener("keydown", onEsc);
   const toolbar = h(
     "div",
     { class: "panel toolbar", role: "toolbar", "aria-label": "Build tools", "data-target": "toolbar" },
-    TOOLS.map(([name, d, kind]) =>
-      h("button", {
-        class: "tool", "aria-label": name, title: kind === "build" ? name : `${name} (arrives with the colony simulation)`,
-        onclick: () => {
-          if (kind === "build") ctx.go("#/build");
-          else toast(`${name} placement arrives with the colony simulation (session 4).`);
-        },
-      }, icon(d)),
-    ),
+    TOOLS.map(([name, d, id]) => {
+      const b = h("button", {
+        class: "tool", "aria-label": name, title: name, "aria-pressed": "false",
+        onclick: () => (id === "line" ? ctx.go("#/build") : startTool(id)),
+      }, icon(d));
+      toolButtons.set(id, b);
+      return b;
+    }),
   );
-  const inspector = h("aside", { class: "panel inspector", "aria-label": "Inspector", "aria-live": "polite", "data-target": "inspector" });
   const clock = h("span", { class: "clock", "data-target": "clock" }, colony.clock);
   let speed = opts.speed;
   const speedButtons = [0, 1, 3, 10].map((n) =>
@@ -66,6 +101,7 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
   ctx.layer.append(bar, toolbar, inspector, legend(ctx.settings()), speedBar, nav(opts.navId));
 
   const renderInspector = () => {
+    if (activeTool) return;
     inspector.replaceChildren(...inspectorContent(ctx, colony, selected, select, refresh));
   };
   const select = (p: Pick | null) => {
@@ -76,7 +112,7 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
   const refresh = (c: Colony) => {
     colony = c;
     map.setColony(c);
-    const nb = topbar(topbarFromColony(c));
+    const nb = topbar(topbarFromColony(c), ctx.settings());
     bar.replaceWith(nb);
     bar = nb;
     clock.textContent = c.clock;
@@ -96,7 +132,13 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
         if (busy || !ctx.alive()) return;
         busy = true;
         try {
-          refresh(await api.tick(n));
+          const c = await api.tick(n);
+          refresh(c);
+          const tripped = c.lines.filter((l) => l.status === "tripped").map((l) => l.id);
+          if (tripped.length && ctx.settings().pauseOnTrip) {
+            setSpeed(0);
+            toast(`Trip: ${tripped.join(", ")} out of service. Paused.`, "error");
+          }
         } catch (e) {
           setSpeed(0);
           toast((e as Error).message, "error");
@@ -108,11 +150,22 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
   }
   setSpeed(speed);
 
+  // Autosave into the "Autosave" slot while this view is open.
+  const every = ctx.settings().autosave;
+  const autosave = every === "off" ? 0 : window.setInterval(() => {
+    if (ctx.alive()) void api.save("Autosave", true).catch(() => undefined);
+  }, Number(every) * 60_000);
+
   return {
     colony: () => colony,
     select,
     setSpeed,
-    destroy: () => window.clearInterval(timer),
+    destroy: () => {
+      window.clearInterval(timer);
+      window.clearInterval(autosave);
+      window.removeEventListener("keydown", onEsc);
+      closeTool?.();
+    },
   };
 }
 

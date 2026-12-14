@@ -52,6 +52,9 @@ function parseHash(): { name: string; params: URLSearchParams } {
 let settings: Settings = loadSettings();
 function applySettings(): void {
   document.body.classList.toggle("reduce-motion", settings.reduceMotion);
+  // Panels use pixel sizes, so text size scales the HTML layer as a whole.
+  const layerEl = document.getElementById("layer");
+  if (layerEl) layerEl.style.setProperty("zoom", String(settings.textSize / 100));
 }
 applySettings();
 

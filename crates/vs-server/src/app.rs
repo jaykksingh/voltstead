@@ -299,6 +299,17 @@ fn api(app: &mut App, method: &str, req: &Request) -> Result<Response, Response>
         ("GET", "/api/saves") => ok(app.saves_json()),
         ("POST", "/api/saves") => {
             let name = clean_name(param(req, "name")?)?;
+            if req.query_value("replace").is_some() {
+                if let Some(s) = app
+                    .saves
+                    .iter_mut()
+                    .find(|s| s.name == name && s.kind == "save")
+                {
+                    s.colony = app.colony.clone();
+                    s.restore_step = app.restore_step;
+                    return Ok(ok(app.saves_json()));
+                }
+            }
             if app.saves.len() >= MAX_SAVES {
                 return Err(Response::error(409, "save slots are full"));
             }
@@ -471,6 +482,12 @@ mod tests {
             call(&app, "POST /api/saves/load?id=77 HTTP/1.1\r\n\r\n").status,
             404
         );
+        let before = app.lock().unwrap().saves.len();
+        call(
+            &app,
+            "POST /api/saves?name=Autosave&replace=1 HTTP/1.1\r\n\r\n",
+        );
+        assert_eq!(app.lock().unwrap().saves.len(), before);
     }
 
     #[test]

@@ -317,8 +317,9 @@ impl Colony {
 
         let climate = if seed == DEFAULT_SEED {
             Climate {
-                wind_mean_mw: 68.0,
-                wind_swing_mw: 20.0,
+                // Chosen so that spare reserve at 18:40 is 27 MW.
+                wind_mean_mw: 72.0,
+                wind_swing_mw: 16.0,
                 wind_period_h: 3.2,
             }
         } else {
@@ -849,8 +850,8 @@ mod tests {
         let d = c.dispatch_now();
         assert_eq!(d.load.round(), 392.0);
         assert_eq!(d.generation().round(), 398.0);
-        let r = c.reserve_mw(&d);
-        assert!(r < 30.0 && r > 15.0, "reserve {r}");
+        assert_eq!(c.reserve_mw(&d).round(), 27.0);
+        assert_eq!(c.credits, 482_300);
         let l7 = c.line_states()[6].clone();
         assert_eq!((l7.loading * 100.0).round(), 92.0);
         assert_eq!(l7.flow_mw.round(), 118.0);

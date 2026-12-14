@@ -113,6 +113,7 @@ export const api = {
   newColony: (seed: number, name: string) => call<RouteResult>("POST", "/api/new", { seed, name }),
   startScenario: (scenario: string) => call<RouteResult>("POST", "/api/new", { scenario }),
   tick: (minutes: number) => call<Colony>("POST", "/api/tick", { minutes }),
+  checksum: () => call<{ seed: number; checksum: string }>("GET", "/api/checksum"),
   dispatch: () => call<Dispatch>("GET", "/api/dispatch"),
   blackout: () => call<Blackout>("GET", "/api/events/blackout"),
   restore: (reset = false) => call<Blackout>("POST", "/api/events/blackout/restore", reset ? { reset: 1 } : undefined),
@@ -122,7 +123,8 @@ export const api = {
   tutorial: () => call<{ steps: TutorialStep[] }>("GET", "/api/tutorial"),
   reports: () => call<Reports>("GET", "/api/reports"),
   saves: () => call<Saves>("GET", "/api/saves"),
-  save: (name: string) => call<Saves>("POST", "/api/saves", { name }),
+  /** With replace, overwrites the slot with the same name instead of adding one. */
+  save: (name: string, replace = false) => call<Saves>("POST", "/api/saves", replace ? { name, replace: 1 } : { name }),
   load: (id: number) => call<RouteResult>("POST", "/api/saves/load", { id }),
   quote: (from: string, to: string, capacity: number) => call<Quote>("GET", "/api/lines/quote", { from, to, capacity }),
   buildLine: (from: string, to: string, capacity: number) =>

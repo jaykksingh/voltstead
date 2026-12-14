@@ -2,7 +2,7 @@
 
 import type { Colony } from "./api.js";
 import { fmt, h } from "./dom.js";
-import { loadWidth, PALETTES, type Settings } from "./settings.js";
+import { loadWidth, PALETTES, power, type Settings } from "./settings.js";
 
 export interface TopbarValues {
   subtitle: string;
@@ -23,7 +23,8 @@ export function topbarFromColony(c: Colony, subtitle?: string): TopbarValues {
   };
 }
 
-export function topbar(v: TopbarValues): HTMLElement {
+export function topbar(v: TopbarValues, settings?: Settings): HTMLElement {
+  const pw = (mw: number) => (settings ? power(mw, settings) : `${fmt(mw)} MW`);
   const tone = v.freqTone ?? (Math.abs(v.frequency - 50) < 0.05 ? "good" : Math.abs(v.frequency - 50) < 0.3 ? "warn" : "bad");
   const stat = (k: string, val: string, cls = "") =>
     h("span", { class: "stat" }, h("span", { class: "k" }, `${k} `), h("span", { class: `v ${cls}`, "data-stat": k.toLowerCase() }, val));
@@ -34,8 +35,8 @@ export function topbar(v: TopbarValues): HTMLElement {
     h("span", { class: "muted", "data-stat": "subtitle" }, v.subtitle),
     h("span", { class: "spacer" }),
     v.credits !== undefined ? stat("Credits", fmt(v.credits)) : null,
-    stat("Demand", `${fmt(v.demand)} MW`),
-    stat("Supply", `${fmt(v.supply)} MW`),
+    stat("Demand", pw(v.demand)),
+    stat("Supply", pw(v.supply)),
     stat("Frequency", `${v.frequency.toFixed(2)} Hz`, tone),
     h("span", { class: "badge", title: "The grid numbers are sample values until the solvers land" }, "Sample data"),
     h("a", { class: "menu-link", href: "#/reports" }, "Reports"),

@@ -1,0 +1,40 @@
+/* Screen styles (s2): blackout, grid operator, frequency, engineer view. */
+
+/* Visually hidden table captions */
+.s2-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Full-width screens over the dimmed map */
+.s2-section { gap: 24px; flex-wrap: nowrap; }
+.s2-section h2 { font-size: 15px; }
+.s2-grow { flex: 1 1 0; min-width: 0; }
+.s2-side-col { flex: 0 0 440px; }
+.s2-narrow { flex-basis: 360px; }
+.kpi .v.good { color: var(--good); }
+.kpi .v.warn { color: var(--warn-text); }
+.kpi .v.bad { color: var(--bad-text); }
+.s2-dash { display: inline-block; width: 18px; height: 0; border-top: 2px dashed #FFFFFF; }
+.s2-plant { display: inline-flex; align-items: center; gap: 8px; }
+.s2-section .bar { grid-template-columns: 170px minmax(0, 1fr) 64px; }
+
+/* Blackout */
+.s2-banner { z-index: 2; }
+.s2-banner svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+.s2-dark { font-weight: 500; color: var(--bad-text); }
+.s2-side { top: 128px; width: 340px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100% - 200px); overflow: auto; }
+.s2-side h2 { font-size: 17px; }
+.s2-left { left: 12px; }
+.s2-right { right: 12px; }
+.s2-side .btn { width: 100%; }
+.steps li[aria-current="step"] .n { border-color: var(--accent); color: var(--accent); }
+
+@media (max-width: 1180px) {
+  .s2-side-col { flex-basis: 380px; }
+  .s2-narrow { flex-basis: 320px; }
+}
+
+/* Tighter right column so the grid operator fits 1280×720 */
+.s2-side-col > * { flex-shrink: 0; }
+.s2-dispatch .s2-side-col { flex-basis: 470px; gap: 10px; }
+.s2-dispatch .t td { padding: 5px 8px; }
+.s2-dispatch .bars { gap: 8px; }
+.s2-targets .kpi .v { font-size: 15px; }

@@ -9,6 +9,16 @@ export interface Settings {
   reduceMotion: boolean;
   allLineLabels: boolean;
   defaultSpeed: 1 | 3 | 10;
+  /** "simple" draws districts as flat areas instead of single buildings. */
+  mapDetail: "full" | "simple";
+  /** Unit for power values in the HUD. */
+  units: "MW" | "kW";
+  /** Autosave interval in real minutes while on the colony view. */
+  autosave: "off" | "5" | "10" | "30";
+  /** Interface text size in percent. */
+  textSize: 100 | 112 | 125;
+  /** Pause the clock when a line or plant trips. */
+  pauseOnTrip: boolean;
 }
 
 const KEY = "voltstead.settings";
@@ -19,6 +29,11 @@ export const DEFAULTS: Settings = {
   reduceMotion: false,
   allLineLabels: false,
   defaultSpeed: 1,
+  mapDetail: "full",
+  units: "MW",
+  autosave: "10",
+  textSize: 100,
+  pauseOnTrip: true,
 };
 
 export function loadSettings(): Settings {
@@ -33,6 +48,11 @@ export function loadSettings(): Settings {
         reduceMotion: typeof v.reduceMotion === "boolean" ? v.reduceMotion : prefersReduced,
         allLineLabels: v.allLineLabels === true,
         defaultSpeed: v.defaultSpeed === 3 || v.defaultSpeed === 10 ? v.defaultSpeed : 1,
+        mapDetail: v.mapDetail === "simple" ? "simple" : "full",
+        units: v.units === "kW" ? "kW" : "MW",
+        autosave: v.autosave === "off" || v.autosave === "5" || v.autosave === "30" ? v.autosave : "10",
+        textSize: v.textSize === 112 || v.textSize === 125 ? v.textSize : 100,
+        pauseOnTrip: typeof v.pauseOnTrip === "boolean" ? v.pauseOnTrip : true,
       };
     }
   } catch {
@@ -66,6 +86,13 @@ export const SOURCE_COLORS: Record<string, string> = {
 export const SOURCE_NAMES: Record<string, string> = {
   hydro: "Hydro", wind: "Wind", solar: "Solar", battery: "Battery", gas: "Gas",
 };
+
+/** A power value in the player's unit, e.g. "392 MW" or "392,245 kW". */
+export function power(mw: number, s: Settings, decimals = 0): string {
+  const v = s.units === "kW" ? mw * 1000 : mw;
+  const d = s.units === "kW" ? 0 : decimals;
+  return `${v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })} ${s.units}`;
+}
 
 export function loadColor(loading: number, p: LoadPalette): string {
   return loading > 0.85 ? p.high : loading >= 0.6 ? p.mid : p.low;
