@@ -1,0 +1,5 @@
+/target/
+/third_party/
+/web/node_modules/
+.DS_Store
+.github/workflows/

@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/vs-model", "crates/vs-server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Jay Kishore Singh"]
+repository = "https://github.com/jaykksingh/voltstead"
+
+[profile.release]
+opt-level = 3
