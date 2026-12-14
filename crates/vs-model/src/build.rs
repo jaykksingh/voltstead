@@ -856,6 +856,7 @@ fn mutate(c: &mut Colony, p: Point, pl: &Plan) -> Option<(String, f64)> {
                 });
             }
             c.population += homes * PEOPLE_PER_HOME;
+            c.extra_load_mw += homes as f64 * MW_PER_HOME;
             add_flow(c, pl.feeder, homes as f64 * MW_PER_HOME);
         }
         Opt::Factory { kind } => {
@@ -863,6 +864,7 @@ fn mutate(c: &mut Colony, p: Point, pl: &Plan) -> Option<(String, f64)> {
                 kind: BuildingKind::Factory,
                 pos: p,
             });
+            c.extra_load_mw += FACTORIES[kind].2;
             add_flow(c, pl.feeder, FACTORIES[kind].2);
         }
         Opt::Solar { mw } => {
@@ -956,6 +958,10 @@ fn mutate(c: &mut Colony, p: Point, pl: &Plan) -> Option<(String, f64)> {
                         .population
                         .saturating_sub(HOMES_PER_BUILDING * PEOPLE_PER_HOME);
                 }
+                c.extra_load_mw -= match b.kind {
+                    BuildingKind::House => HOMES_PER_BUILDING as f64 * MW_PER_HOME,
+                    BuildingKind::Factory => FACTORIES[1].2,
+                };
             }
             Some(Target::Substation(i)) => {
                 c.substations.remove(i);
@@ -1043,6 +1049,11 @@ pub fn quote(c: &Colony, tool: Tool, x: f64, y: f64, opt: Option<&str>) -> Quote
             let add = homes as f64 * MW_PER_HOME;
             q.effect
                 .push(Effect::new("Demand", d.load, d.load + add, "MW", 0));
+            // Gas picks up the new load out of its headroom.
+            let r = reserve(c);
+            // Gas also covers the extra line losses (1.5 % of load).
+            q.effect
+                .push(Effect::new("Reserve", r, r - add * 1.015, "MW", 0));
             if let Some(i) = pl.feeder {
                 let e = line_effect(i);
                 q.warning = near_limit(&e);
@@ -1053,6 +1064,11 @@ pub fn quote(c: &Colony, tool: Tool, x: f64, y: f64, opt: Option<&str>) -> Quote
             let add = FACTORIES[kind].2;
             q.effect
                 .push(Effect::new("Demand", d.load, d.load + add, "MW", 0));
+            // Gas picks up the new load out of its headroom.
+            let r = reserve(c);
+            // Gas also covers the extra line losses (1.5 % of load).
+            q.effect
+                .push(Effect::new("Reserve", r, r - add * 1.015, "MW", 0));
             if let Some(i) = pl.feeder {
                 let e = line_effect(i);
                 q.warning = near_limit(&e);
@@ -1159,28 +1175,32 @@ pub fn quote(c: &Colony, tool: Tool, x: f64, y: f64, opt: Option<&str>) -> Quote
                     .push(Effect::line(line_label(c, i), loading_of(c, id), 0.0));
                 let states = c.line_states();
                 let moved = states[i].flow_mw;
-                let worst = neighbours(c, i).into_iter().max_by(|a, b| {
-                    let la = (states[a.0].flow_mw + moved * a.1) / c.lines[a.0].capacity_mw;
-                    let lb = (states[b.0].flow_mw + moved * b.1) / c.lines[b.0].capacity_mw;
-                    la.total_cmp(&lb)
-                });
-                if let Some((n, share)) = worst {
-                    let cap = c.lines[n].capacity_mw;
-                    let flow = states[n].flow_mw + moved * share;
+                let after_of = |(n, share): (usize, f64)| {
+                    (
+                        n,
+                        share,
+                        (states[n].flow_mw + moved * share) / c.lines[n].capacity_mw,
+                    )
+                };
+                let mut ns: Vec<(usize, f64, f64)> =
+                    neighbours(c, i).into_iter().map(after_of).collect();
+                ns.sort_by(|a, b| b.2.total_cmp(&a.2));
+                for &(n, _, after_loading) in ns.iter().take(3) {
                     q.effect.push(Effect::line(
                         line_label(c, n),
                         states[n].loading,
-                        flow / cap,
+                        after_loading,
                     ));
-                    if let Some((tid, over)) = &tripped {
-                        q.warning = Some(format!(
-                            "Removing {id} shifts {:.0} MW onto {tid}: {:.0} of {:.0} MW ({:.0} %), so it would trip",
-                            moved * share,
-                            over * cap,
-                            cap,
-                            over * 100.0
-                        ));
-                    }
+                }
+                if let (Some((tid, over)), Some(&(n, share, _))) = (&tripped, ns.first()) {
+                    let cap = c.lines[n].capacity_mw;
+                    q.warning = Some(format!(
+                        "Removing {id} shifts {:.0} MW onto {tid}: {:.0} of {:.0} MW ({:.0} %), so it would trip",
+                        moved * share,
+                        over * cap,
+                        cap,
+                        over * 100.0
+                    ));
                 }
             }
             _ => {}
@@ -1235,6 +1255,40 @@ mod tests {
 
     fn l7_mid() -> (f64, f64) {
         at(690.0, 380.0)
+    }
+
+    #[test]
+    fn quoted_demand_and_reserve_match_the_colony_after_apply() {
+        let cases: [(Tool, (f64, f64), Option<&str>); 3] = [
+            (Tool::House, at(535.0, 355.0), Some("L")),
+            (Tool::Factory, at(800.0, 470.0), Some("mill")),
+            // The centre of the first house of the town.
+            (
+                Tool::Bulldoze,
+                {
+                    let h = colony().buildings[0].pos;
+                    at(h.x + 8.0, h.y + 6.0)
+                },
+                None,
+            ),
+        ];
+        for (tool, p, opt) in cases {
+            let mut c = colony();
+            let r = q(&c, tool, p, opt);
+            assert!(r.valid, "{tool:?}: {:?}", r.reason);
+            apply(&mut c, tool, r.x, r.y, opt).unwrap();
+            let d = c.dispatch_now();
+            let want = effect(&r, "Demand").after;
+            assert!(
+                (d.load - want).abs() < 1e-9,
+                "{tool:?}: {} vs {want}",
+                d.load
+            );
+            if tool != Tool::Bulldoze {
+                let res = effect(&r, "Reserve").after;
+                assert!((c.reserve_mw(&d) - res).abs() < 1e-6, "{tool:?} reserve");
+            }
+        }
     }
 
     #[test]

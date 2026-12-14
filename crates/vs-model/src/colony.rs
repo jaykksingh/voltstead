@@ -151,6 +151,9 @@ pub struct Colony {
     pub plants: Vec<Plant>,
     pub lines: Vec<Line>,
     pub buildings: Vec<Building>,
+    /// Load added (or removed, when negative) by the player's buildings, in
+    /// MW, on top of the daily demand curve.
+    pub extra_load_mw: f64,
 }
 
 /// Plant outputs at one moment, in MW.
@@ -455,6 +458,7 @@ impl Colony {
             plants,
             lines,
             buildings,
+            extra_load_mw: 0.0,
         }
     }
 
@@ -484,7 +488,7 @@ impl Colony {
     /// Plant outputs at a given hour of the day: renewables first, the
     /// battery in the evening peak, and gas covering the rest plus losses.
     pub fn dispatch_at(&self, hour: f64) -> Dispatch {
-        let load = curves::demand_mw(hour);
+        let load = (curves::demand_mw(hour) + self.extra_load_mw).max(0.0);
         let losses = load * 0.015;
         let hydro = 112.0;
         let c = &self.climate;
@@ -536,7 +540,10 @@ impl Colony {
     /// the corridor flow in proportion to their capacity.
     pub fn line_states(&self) -> Vec<LineState> {
         let d = self.dispatch_now();
-        let load_ratio = d.load / curves::demand_mw(hours(REFERENCE_MINUTE));
+        // Player-built load reaches the lines through their reference flows,
+        // so only the daily curve scales the pattern.
+        let load_ratio =
+            curves::demand_mw(self.hour()) / curves::demand_mw(hours(REFERENCE_MINUTE));
         let pair = |l: &Line| {
             if l.from < l.to {
                 (l.from.clone(), l.to.clone())
@@ -678,6 +685,7 @@ impl Colony {
             ("clock", self.clock().into()),
             ("credits", self.credits.into()),
             ("population", self.population.into()),
+            ("extra_load_mw", num(self.extra_load_mw, 2)),
             (
                 "totals",
                 obj([

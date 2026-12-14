@@ -5,7 +5,7 @@ import { h, icon } from "../dom.js";
 const BACK = "M15 5l-7 7 7 7";
 
 /** Header for full-screen menus: a back link, the brand and the page title. */
-export function menuHeader(title: string, backHref: string, backLabel: string): HTMLElement {
+export function menuHeader(title: string, backHref: string, backLabel: string, extra?: Node): HTMLElement {
   return h(
     "header",
     { class: "panel topbar s3-head" },
@@ -13,6 +13,7 @@ export function menuHeader(title: string, backHref: string, backLabel: string): 
     h("span", { class: "brand", "aria-hidden": "true" }, "Voltstead"),
     h("span", { class: "s3-title" }, title),
     h("span", { class: "spacer" }),
+    extra ?? null,
     h("span", { class: "badge", title: "Values come from the sample colony" }, "Sample data"),
   );
 }

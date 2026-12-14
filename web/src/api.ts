@@ -19,7 +19,7 @@ export interface Line {
 }
 export interface Colony {
   sample: boolean; seed: number; name: string; day: number; minute: number; clock: string;
-  credits: number; population: number;
+  credits: number; population: number; extra_load_mw: number;
   totals: {
     load_mw: number; generation_mw: number; losses_mw: number; frequency_hz: number;
     reserve_mw: number; cost_per_hour: number; lines_over_85: number;

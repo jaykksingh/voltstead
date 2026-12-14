@@ -120,6 +120,10 @@ export async function mountColonyHud(ctx: Ctx, opts: { navId: string; speed: num
   };
   map.onPick = (p) => select(p);
   renderInspector();
+  // Deep link: #/colony?tool=factory opens that tool's placement panel.
+  const linked = ctx.params.get("tool");
+  const known = TOOLS.find(([, , id]) => id === linked && id !== "line");
+  if (known && known[2] !== "line") startTool(known[2]);
 
   let timer = 0;
   let busy = false;

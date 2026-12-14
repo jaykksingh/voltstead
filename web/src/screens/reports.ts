@@ -2,11 +2,13 @@
 // outages. Each chart has one axis; values are labelled so colour is never
 // the only cue.
 
-import { api, type Reports } from "../api.js";
+import { api, type Colony, type Reports } from "../api.js";
 import type { Screen } from "../context.js";
 import { fmt, h, pct, s } from "../dom.js";
-import { errorPanel, nav, topbar, topbarFromColony } from "../hud.js";
+import { errorPanel } from "../hud.js";
 import { loadColor, PALETTES, SOURCE_COLORS, SOURCE_NAMES, type Settings } from "../settings.js";
+import { menuHeader } from "./s3shared.js";
+import { weeklyView } from "./reportsWeekly.js";
 
 function niceStep(range: number, ticks: number): number {
   const raw = range / ticks;
@@ -118,7 +120,7 @@ function outageTable(r: Reports): HTMLElement {
 
 export const reportsScreen: Screen = async (ctx) => {
   ctx.map.configure({ dim: 0.55 });
-  let colony, r: Reports;
+  let colony: Colony, r: Reports;
   try {
     [colony, r] = await Promise.all([api.colony(), api.reports()]);
   } catch (e) {
@@ -127,13 +129,32 @@ export const reportsScreen: Screen = async (ctx) => {
   }
   if (!ctx.alive()) return undefined;
 
+  const w = r.weekly;
+  const first = w.weeks[0]?.first_day ?? 1;
+  const last = w.weeks[w.weeks.length - 1]?.last_day ?? r.day;
+  const views: [string, string][] = [["weekly", `Days ${first}–${last} by week`], ["today", `Today, day ${r.day}`]];
+  let view = ctx.params.get("view") === "today" ? "today" : "weekly";
+
+  const select = h("select", { id: "rp-period", class: "s3-select s3-period" },
+    views.map(([id, label]) => h("option", { value: id, selected: id === view }, label)));
+  const period = h("span", { class: "s3-periodbox" }, h("label", { for: "rp-period", class: "muted" }, "Period"), select);
+  ctx.layer.append(menuHeader(`Colony reports · ${colony.name}`, "#/colony", "Colony", period));
+
+  const page = h("main", { class: "panel page s3-rpage", "aria-label": "Colony reports" });
+  ctx.layer.append(page);
+
+  const render = () => {
+    page.replaceChildren(view === "weekly" ? weeklyView(w, colony) : todayView(r, colony, ctx.settings()));
+  };
+  select.addEventListener("change", () => { view = select.value; render(); });
+  render();
+  return undefined;
+};
+
+function todayView(r: Reports, colony: Colony, settings: Settings): HTMLElement {
   const box = (title: string, sub: string, body: Node, wide = false) =>
     h("section", { class: `card s3-box ${wide ? "s3-full" : ""}`, "aria-label": title }, h("h2", null, title), h("p", { class: "note" }, sub), body);
-
-  const section = h("main", { class: "panel section s3-reports", "aria-labelledby": "rp-title" },
-    h("div", { class: "title-row s3-full" },
-      h("h1", { id: "rp-title" }, `Colony reports · ${colony.name}`),
-      h("span", { class: "muted" }, `Day ${r.day}`)),
+  return h("div", { class: "s3-reports" },
     h("div", { class: "kpis s3-full", style: "--n: 5" },
       kpi("Energy today", `${fmt(r.energy_total_mwh)} MWh`, `${pct(r.renewable_share)} renewable`),
       kpi("Running cost", fmt(r.cost_per_day), "credits per day"),
@@ -142,13 +163,11 @@ export const reportsScreen: Screen = async (ctx) => {
       kpi("Population", fmt(r.population[r.population.length - 1] ?? colony.population), `up from ${fmt(r.population[0] ?? 0)} on day 1`)),
     box("Energy by source", `MWh generated on day ${r.day}`, energyBars(r)),
     box("Population", `People living in ${colony.name}, days 1–${r.population.length}`, populationChart(r.population)),
-    box("Peak line loading", `Highest loading of each line on day ${r.day}`, lineBars(r, ctx.settings())),
+    box("Peak line loading", `Highest loading of each line on day ${r.day}`, lineBars(r, settings)),
     box("Outages", `Every loss of supply, days 1–${r.day}`, outageTable(r), true),
     h("p", { class: "note s3-full" }, r.note),
   );
-  ctx.layer.append(topbar(topbarFromColony(colony)), section, nav("reports"));
-  return undefined;
-};
+}
 
 function kpi(k: string, v: string, d: string, tone = ""): HTMLElement {
   return h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: `v ${tone}` }, v), h("div", { class: "d" }, d));

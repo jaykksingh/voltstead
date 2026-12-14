@@ -1,0 +1,73 @@
+/* Build tool panels (s4): the placement panel shown in the inspector while a
+   toolbar tool is active. Tokens come from styles.css. */
+
+.inspector .tool-head { display: flex; gap: 12px; align-items: flex-start; }
+.inspector .tool-head h1 { margin: 0 0 4px; }
+.tool-icon {
+  flex: none; width: 40px; height: 40px; border-radius: var(--radius-sm);
+  background: var(--accent); color: var(--on-accent);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.tool-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+.tool-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tool-field .seg label { padding: 8px 10px; min-height: 44px; font-size: 12px; }
+.tool-field .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tool-range { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tool-range input[type="range"] { flex: 1; accent-color: var(--accent); height: 28px; margin: 0; }
+.tool-range input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tool-out { font: 600 12px var(--font-mono); color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.tool-status { margin: 0; font-size: 13px; color: var(--soft); background: var(--raised); border-radius: var(--radius-sm); padding: 8px 10px; }
+.tool-reason {
+  margin: 0; display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 600; color: var(--bad-text);
+  background: var(--alert-bg); border: 1px solid var(--alert-border); border-radius: var(--radius-sm); padding: 8px 10px;
+}
+.tool-reason svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+
+.tool-figs, .tool-cost {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin: 0;
+  font-size: 12px;
+}
+.tool-figs dt, .tool-cost dt { color: var(--muted); }
+.tool-figs dd, .tool-cost dd { margin: 0; text-align: right; font: 500 12px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.tool-cost { border-top: 1px solid var(--rule); padding-top: 8px; }
+.tool-cost dd { font-size: 13px; font-weight: 600; }
+
+.tool-effect { display: flex; flex-direction: column; gap: 6px; }
+.tool-effect-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tool-effect-head h2 { margin: 0; font: 600 14px var(--font-head); }
+.tool-effect .tag {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; white-space: nowrap;
+}
+.tool-effect .t { width: 100%; table-layout: fixed; font-size: 12px; border-collapse: separate; border-spacing: 0; }
+.tool-effect .t tbody th { text-align: left; font-weight: 500; color: var(--soft); padding: 7px 8px; border-top: 1px solid var(--rule); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-effect .t td.over { color: var(--bad-text); font-weight: 700; }
+.tool-swatch { display: inline-block; width: 10px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+.tool-warn { padding: 8px 10px; border-radius: var(--radius-sm); background: #2B2414; border: 1px solid #5B4A2A; }
+.tool-danger {
+  margin: 0; font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--bad-text);
+  background: var(--alert-bg); border: 1px solid var(--alert-border); border-radius: var(--radius-sm); padding: 8px 10px;
+}
+
+.tool-curve { margin: 0; }
+.tool-curve figcaption { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.tool-curve svg { width: 100%; height: auto; display: block; }
+.tool-curve .axis { stroke: var(--rule); stroke-width: 1; }
+.tool-curve .series { fill: none; stroke: var(--solar, #FFD45C); stroke-width: 2; stroke-linejoin: round; }
+.tool-curve text { font: 10px var(--font-mono); fill: var(--muted); }
+.tool-curve text.peak { fill: var(--text); font-weight: 600; }
+
+.tool-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--alert-border); border-radius: var(--radius-sm); background: var(--alert-bg); }
+.tool-confirm p { margin: 0; font-size: 13px; font-weight: 600; color: var(--bad-text); }
+
+.inspector .btn { min-height: 44px; }
+.inspector .btn.danger { background: #8E2A22; border-color: var(--alert-border); color: #FFF3F1; font-weight: 600; }
+.inspector .btn.danger:hover { background: #A8342A; }
+.inspector .btn.danger:disabled { background: var(--disabled-bg); color: var(--disabled-text); border-color: var(--disabled-bg); }
+.inspector .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.tool-hint { margin: 0; }

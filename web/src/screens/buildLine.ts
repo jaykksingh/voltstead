@@ -8,8 +8,10 @@ import { errorPanel, legend, nav, topbar, topbarFromColony } from "../hud.js";
 import { loadColor, PALETTES } from "../settings.js";
 import { busy } from "./s3shared.js";
 
-/** The two capacities the server accepts, with the voltage level each stands for. */
-const LEVELS: { kv: number; mw: 128 | 256 }[] = [
+/** The capacities the server accepts, with the voltage level each stands for. */
+type Rating = 64 | 128 | 256;
+const LEVELS: { kv: number; mw: Rating }[] = [
+  { kv: 33, mw: 64 },
   { kv: 66, mw: 128 },
   { kv: 132, mw: 256 },
 ];
@@ -60,8 +62,8 @@ export const buildLineScreen: Screen = async (ctx) => {
   let from = known(ctx.params.get("from"));
   let to = known(ctx.params.get("to"));
   if (to === from) to = null;
-  let cap: 128 | 256 = ctx.params.get("capacity") === "256" ? 256 : 128;
-  let quotes: Partial<Record<128 | 256, Quote>> = {};
+  let cap: Rating = LEVELS.find((lv) => String(lv.mw) === ctx.params.get("capacity"))?.mw ?? 128;
+  let quotes: Partial<Record<Rating, Quote>> = {};
   let request = 0;
   const subName = (id: string | null) => subs.find((s) => s.id === id)?.name ?? "";
 
@@ -181,9 +183,10 @@ export const buildLineScreen: Screen = async (ctx) => {
     if (!from || !to) return;
     const mine = ++request;
     try {
-      const [a, b] = await Promise.all(LEVELS.map((lv) => api.quote(from as string, to as string, lv.mw)));
+      const got = await Promise.all(LEVELS.map((lv) => api.quote(from as string, to as string, lv.mw)));
       if (mine !== request || !ctx.alive()) return;
-      quotes = { 128: a, 256: b };
+      quotes = {};
+      LEVELS.forEach((lv, i) => { quotes[lv.mw] = got[i]; });
       renderQuote();
     } catch (e) {
       if (mine === request) toast((e as Error).message, "error");

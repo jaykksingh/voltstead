@@ -20,7 +20,8 @@ What is real today:
   colony and the same FNV-1a checksum), a hand-written JSON writer, and a
   standard-library HTTP/1.1 server bound to `127.0.0.1`.
 - A JSON API behind every screen: colony state, a game clock that ticks
-  deterministically, building and upgrading lines, the blackout restore
+  deterministically, building and upgrading lines, placing and demolishing
+  buildings and plants with a priced quote first, the blackout restore
   sequence, scenarios, in-memory saves and loads, reports, and measured tick
   timings.
 - A TypeScript browser client (compiled by `tsc` alone, no bundler, no runtime
@@ -58,6 +59,7 @@ voltstead checksum [--seed S]      # print the sample colony's checksum
 | `#/` | Title menu |
 | `#/new` | New colony: name, seed and island preview |
 | `#/colony` | Colony view: map, top bar, build tools, inspector, legend, speed controls |
+| `#/colony?tool=factory` | A placement tool open (house, factory, solar, wind, hydro, gas, battery, substation, bulldoze): site check, options, grid-effect preview, cost |
 | `#/build` | Build a power line: pick two substations, see length, cost and flow note |
 | `#/tutorial` | Tutorial coach marks over the colony view |
 | `#/blackout` | Cascading blackout and the step-by-step restore |
@@ -65,13 +67,19 @@ voltstead checksum [--seed S]      # print the sample colony's checksum
 | `#/frequency` | Plant trip: frequency trace, lowest point, load shedding, who covered the loss |
 | `#/engineer` | Engineer view: planned checks against pandapower and HiGHS, determinism, tick timings |
 | `#/scenarios` | Scenarios and challenges |
-| `#/reports` | Colony reports: energy by source, cost, peaks, outages, population by day |
+| `#/reports` | Colony reports by week (credits, peak demand, generation mix, outage minutes by area, fuel cost) or for today |
 | `#/saves` | Saves and replays |
 | `#/settings` | Settings: line palette, renderer, motion, labels, default speed |
 
-Screenshots are in [docs/screenshots](docs/screenshots).
+Screenshots of every screen are in [docs/screenshots](docs/screenshots).
 
 ![Colony view](docs/screenshots/colony.png)
+
+| | |
+|---|---|
+| ![Blackout](docs/screenshots/blackout.png) | ![Grid operator](docs/screenshots/grid-operator.png) |
+| ![Build line](docs/screenshots/build-line.png) | ![Factory tool](docs/screenshots/tool-factory.png) |
+| ![Frequency](docs/screenshots/frequency.png) | ![Reports](docs/screenshots/reports.png) |
 
 ## Develop
 
