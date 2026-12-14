@@ -21,8 +21,9 @@ This document is for engineers building the Voltstead browser client. It covers 
 | 11 | Colony reports | Credits in and out, peak demand, generation mix, outage minutes, fuel cost | Colony view |
 | 12 | Save, load and replays | Save slots, replays with checksum, verify replay | Main menu |
 | 13 | Settings and accessibility | Renderer, simulation, palette, text size, units, autosave | Main menu |
+| 14–22 | Build tools | Placement for house, factory, substation, solar, wind, hydro, gas plant, battery and bulldoze | Toolbar in the colony view |
 
-Screens 1–5 share the in-game screen nav (bottom-right). Screens 8 and 9 are states of the colony view and keep Colony as the current tab. Screens 6, 7 and 10–13 use the menu header (back link, wordmark, page title).
+Screens 1–5 share the in-game screen nav (bottom-right). Screens 8, 9 and 14–22 are states of the colony view and keep Colony as the current tab. Screens 6, 7 and 10–13 use the menu header (back link, wordmark, page title).
 
 ## 2. Colour tokens
 
@@ -226,7 +227,72 @@ The preview comes from a real power-flow solve of the network with the new line 
 - The card shows "Step N of M", a title, one or two sentences, any shortcut, progress dots, and Skip, Back and Next.
 - The game stays paused during a step.
 
-## 7. HUD layout (in-game screens)
+## 7. Build tools
+
+Each toolbar button opens a tool. Power line is described under "Build mode" above. The other nine tools share one placement pattern.
+
+### Common placement pattern
+
+- **What stays on screen:** the colony view, with the top bar, toolbar, legend, speed controls and in-game nav (Colony current).
+- **Toolbar:**
+  - The active tool has an `accent` fill. Clicking it again puts the tool away.
+  - Every tool button opens its own tool. Esc also cancels.
+- **Placement ghost:** follows the cursor on the map.
+  - Valid spot: outlined in `good` `#7EE2A0`.
+  - Invalid spot: outlined in `danger-line` `#FF5A4E`, with a reason chip ("On water", "Too steep", "No river here", "Too close to homes").
+- **Status banner:** at top centre, for example "Placing solar farm · Click open, sunny ground · Esc cancels".
+- **Map overlay:** allowed when the tool needs one (sunlight, wind speed, river sites, service radius). It gets its own legend entry next to the line-loading legend.
+- **Placement panel:** replaces the inspector (300 px). Top to bottom:
+  1. Tool icon, name and a one-line description.
+  2. Options specific to the tool: a segmented control, slider or select.
+  3. Key figures in a small grid (mono values).
+  4. **Grid effect**: a before → after table from a power-flow preview, tagged "Preview · sample" until the solvers are in. It covers the most affected lines and supply, demand or reserve, coloured with the line-load scale.
+  5. Cost, the 50 % refund if removed, and credits after the build.
+  6. Footer: primary "Place" (bulldoze uses a danger "Demolish" that needs a confirm) and secondary "Cancel". Hint: "Esc to cancel · R to rotate".
+
+### Per tool
+
+Sample figures are for Harbor Reach on day 34 at 18:40:
+- demand 392 MW and supply 398 MW;
+- reserve 27 MW and credits 482,300;
+- gas output about 182 MW and hydro 120 MW installed;
+- L7 Town–Industry at 92 % (118 of 128 MW).
+
+| Tool | Options | Key figures | Grid effect (sample) | Cost |
+|---|---|---|---|---|
+| House | Block size S / M / L (12 / 24 / 48 homes); drag to zone | 24 homes, peak +1.8 MW, evening share 62 %, nearest substation Town 1.2 km | Demand 392 → 394 MW; L9 40 → 42 % | 3,600 |
+| Factory | Workshop 2 MW / Mill 6 MW / Smelter 18 MW | Flat 6 MW, 140 jobs, needs a 66 kV line within 2 km | Demand 392 → 398 MW; reserve 27 → 21 MW; L7 92 → 97 % with a "L7 near limit" warning | 9,500 |
+| Substation | 33 / 66 / 132 kV; 1–2 transformers of 60 MVA | 3 km service radius (overlay), connects 2 lines | Splits the L7 path: L7 92 → 68 % | 12,000 |
+| Solar | Size 5–40 MW (default 20) | Capacity factor 19 %, midday peak 20 MW, 0 MW in the evening, sunlight overlay, output curve over a day | Midday gas 182 → 162 MW; gas at the 18:40 peak stays 182 MW | 14,000 |
+| Wind | 1–12 turbines of 4 MW (default 6 = 24 MW) | 8.6 m/s average wind at the site, capacity factor 34 %, wind-speed overlay | Average gas 182 → 174 MW; reserve need +3 MW | 21,600 |
+| Hydro | Only on marked river sites (3 sites, 2 used) | Head 42 m, flow 160 m³/s, 56 MW unit, reservoir 6 h at full output | Hydro capacity 120 → 176 MW; reserve 27 → 83 MW; L1 46 → 58 % | 38,000 |
+| Gas plant | One 100 MW unit | Min stable 40 MW, ramp 8 MW/min, fuel 62 credits/MWh | Reserve 27 → 127 MW (an idle unit adds its full 100 MW of headroom); fuel cost and CO₂ per hour rise | 26,000 |
+| Battery | Power 20–60 MW, energy 40–240 MWh (default 40 MW / 160 MWh) | Round trip 88 %, 4 h at full power, responds in under 1 s | Nadir after a hydro unit trip 49.18 → 49.46 Hz; stage-1 shedding avoided | 18,400 |
+| Bulldoze | Click any building, plant, line or substation | What is selected and its 50 % refund | Example, removing L9 Town–Battery: 13 MW shifts onto L7, which goes 92 → 102 % (131 of 128 MW) and would trip. Refund 5,434; credits after 487,734 | refund 50 % |
+
+Reserve is installed capacity minus current output, so adding a unit adds its whole rating, and new load takes reserve away.
+
+### API
+
+The client asks the server for a quote while the cursor moves, then commits.
+
+```
+GET  /api/build/quote?tool=<id>&x=<0..1>&y=<0..1>&opt=<value>
+  -> { tool, valid, reason, figures: [{k, v}],
+       effect: [{label, before, after, unit, loading?}],
+       cost, refund, credits_after, warning? }
+
+POST /api/build?tool=<id>&x=<0..1>&y=<0..1>&opt=<value>
+  -> updated colony JSON
+  -> 409 with the reason when the placement is invalid
+```
+
+- **Tool ids:** `house`, `factory`, `solar`, `wind`, `hydro`, `gas`, `battery`, `substation`, `bulldoze`.
+- **Coordinates:** `x` and `y` are map coordinates scaled to 0..1.
+- **Quote values:** come from the deterministic, seed-based colony model, and the panel shows them as samples until the power-flow and dispatch solvers are in place.
+- **Effect rows:** an effect row with `loading` is coloured with the line-load scale.
+
+## 8. HUD layout (in-game screens)
 
 | Zone | Position | Contents |
 |---|---|---|
@@ -240,7 +306,7 @@ The preview comes from a real power-flow solve of the network with the new line 
 
 Zones never overlap. Larger windows grow the map; panels keep their sizes.
 
-## 8. Motion
+## 9. Motion
 
 | Token | Duration | Easing | Use |
 |---|---|---|---|
@@ -256,7 +322,7 @@ Zones never overlap. Larger windows grow the map; panels keep their sizes.
   - Other transitions become a 120 ms fade.
 - **Simulation speed:** UI timing does not change with simulation speed.
 
-## 9. Accessibility
+## 10. Accessibility
 
 - **Targets:** 44 px for menus, forms and tools. Dense HUD controls are 36 px with at least 4 px between them, above the WCAG 2.2 minimum of 24 px.
 - **Contrast:** 4.5:1 for all text, and 3:1 for icons, lines and control borders that carry meaning. Measured pairs:
@@ -283,7 +349,7 @@ Zones never overlap. Larger windows grow the map; panels keep their sizes.
   - SVG figures have `role="img"` and an `aria-label` that states the data.
 - **Settings:** colour-blind safe line palette, text size 90–150 %, reduce motion, pause on alarm.
 
-## 10. Icons
+## 11. Icons
 
 - Inline SVG on a 24 px grid with a 2 px stroke, round joins and no fill.
 - Shown at 22 px in tool buttons and 18 px in menus and inputs.
@@ -291,7 +357,7 @@ Zones never overlap. Larger windows grow the map; panels keep their sizes.
 - No emoji and no icon fonts.
 - Tool set: house, factory, solar, wind, hydro, gas plant, battery, power line, substation, bulldoze.
 
-## 11. Rendering notes
+## 12. Rendering notes
 
 - **Renderers:** the map draws with WebGL when available and falls back to Canvas 2D. Both paths use the same tokens and line widths.
 - **Panels:** all panels, menus and dialogs are HTML over the canvas, so they keep native focus, text selection and screen reader support.
