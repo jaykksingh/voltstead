@@ -367,7 +367,7 @@ pub fn frequency_json(c: &Colony) -> Json {
         (
             "lesson",
             format!(
-                "Your spare reserve ({reserve:.0} MW) was smaller than your biggest unit ({lost:.0} MW), so about {people:.0} people lost power for a moment."
+                "Your spare reserve ({reserve:.0} MW) was smaller than the unit that tripped ({lost:.0} MW), so about {people:.0} people lost power for a moment."
             )
             .into(),
         ),

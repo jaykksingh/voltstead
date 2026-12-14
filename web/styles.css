@@ -143,6 +143,8 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: 600; margin: 0; }
 /* Inspector */
 .inspector { top: 72px; right: 12px; width: 300px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 150px); overflow: auto; }
 .inspector h1 { font-size: 18px; }
+.inspector .btn-row { flex-direction: column; }
+.inspector .btn-row > .btn { flex: none; }
 .meter { height: 8px; background: var(--rule); border-radius: 4px; overflow: hidden; }
 .meter > span { display: block; height: 100%; border-radius: 4px; }
 .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 13px; }
@@ -155,7 +157,7 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: 600; margin: 0; }
 .chip.static:hover { border-color: var(--border); }
 
 /* Legend and speed */
-.legend { bottom: 12px; left: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.legend { bottom: 12px; left: 12px; padding: 0 12px; height: 46px; display: flex; align-items: center; gap: 12px; font-size: 12px; }
 .legend .row { display: flex; align-items: center; gap: 8px; }
 .speed { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px; }
 .speed button { height: 36px; min-width: 40px; padding: 0 12px; border-radius: 6px; border: 0; background: var(--raised); color: var(--text); font-weight: 500; cursor: pointer; }
@@ -267,3 +269,4 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .toast.error { border-color: var(--alert-border); }
 
 .loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 14px 18px; font-size: 13px; color: var(--muted); }
+#map.panning { cursor: grabbing; }

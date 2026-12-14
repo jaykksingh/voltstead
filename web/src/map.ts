@@ -43,7 +43,12 @@ export class MapView {
   private pointer: { x: number; y: number } | null = null;
   private raf = 0;
   private hoverPick: Pick | null = null;
+  /** Drag-to-pan offset in CSS pixels, kept within the world's edges. */
+  private panX = 0;
+  private panY = 0;
+  private drag: { x: number; y: number; px: number; py: number; moved: boolean } | null = null;
   private readonly observer: ResizeObserver;
+  private suppressClick = false;
   onPick: ((p: Pick | null) => void) | null = null;
   /** When set, clicks go here in world units instead of to onPick. */
   onClickWorld: ((x: number, y: number) => void) | null = null;
@@ -56,7 +61,30 @@ export class MapView {
     this.g = g;
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || this.cfg.fit !== "cover") return;
+      this.drag = { x: e.clientX, y: e.clientY, px: this.panX, py: this.panY, moved: false };
+    });
+    window.addEventListener("pointermove", (e) => {
+      const d = this.drag;
+      if (!d) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) d.moved = true;
+      if (d.moved) {
+        this.panX = d.px + e.clientX - d.x;
+        this.panY = d.py + e.clientY - d.y;
+        this.canvas.classList.add("panning");
+      }
+    });
+    window.addEventListener("pointerup", () => {
+      if (this.drag?.moved) this.suppressClick = true;
+      this.drag = null;
+      this.canvas.classList.remove("panning");
+    });
     canvas.addEventListener("click", (e) => {
+      if (this.suppressClick) {
+        this.suppressClick = false;
+        return;
+      }
       if (this.onClickWorld) {
         const w = this.screenToWorld(e.clientX, e.clientY);
         this.onClickWorld(w.x, w.y);
@@ -123,8 +151,14 @@ export class MapView {
     const W = this.colony?.world.w ?? 1280, H = this.colony?.world.h ?? 720;
     const sx = r.width / W, sy = r.height / H;
     this.scale = this.cfg.fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy);
-    this.ox = (r.width - W * this.scale) / 2;
-    this.oy = (r.height - H * this.scale) / 2;
+    const cx = (r.width - W * this.scale) / 2;
+    const cy = (r.height - H * this.scale) / 2;
+    // Panning may reveal up to 320 px of sea beyond each edge of the world.
+    const slack = 320;
+    this.panX = Math.max(cx - slack, Math.min(-cx + slack, this.panX));
+    this.panY = Math.max(cy - slack, Math.min(-cy + slack, this.panY));
+    this.ox = cx + (this.cfg.fit === "cover" ? this.panX : 0);
+    this.oy = cy + (this.cfg.fit === "cover" ? this.panY : 0);
   }
 
   worldToScreen(x: number, y: number): { x: number; y: number } {
@@ -403,11 +437,14 @@ export class MapView {
     const g = this.g;
     g.textBaseline = "alphabetic";
     g.font = `600 12px ${FONT_UI}`;
+    const dark = this.cfg.darkArea;
     const label = (text: string, x: number, y: number) => {
+      // Labels inside a blacked-out area switch to light text.
+      const inDark = dark !== null && pointInPolygon(x + 20, y - 4, dark);
       g.lineWidth = 3;
-      g.strokeStyle = "rgba(141, 184, 107, 0.85)";
+      g.strokeStyle = inDark ? "rgba(5, 8, 15, 0.85)" : "rgba(141, 184, 107, 0.85)";
       g.strokeText(text, x, y);
-      g.fillStyle = INK;
+      g.fillStyle = inDark ? "#EEF3FA" : INK;
       g.fillText(text, x, y);
     };
     for (const p of c.plants) label(`${p.name} ${Math.round(p.capacity_mw)} MW`, p.label_x, p.label_y);
@@ -433,6 +470,15 @@ export class MapView {
       g.fillText(text, m.x + 15, m.y - 9);
     }
   }
+}
+
+function pointInPolygon(x: number, y: number, poly: Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 function segDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {

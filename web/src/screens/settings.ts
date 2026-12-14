@@ -159,7 +159,7 @@ export const settingsScreen: Screen = async (ctx) => {
         { value: 1, label: "1×" }, { value: 3, label: "3×" }, { value: 10, label: "10×" },
       ], draft.defaultSpeed, (v) => set("defaultSpeed", v)),
       h("p", { class: "note" }, "Space starts and pauses the clock on the colony view at this speed."),
-      switchControl("Pause when a line trips", "Stops the clock when a relay takes a line out of service", draft.pauseOnTrip,
+      switchControl("Pause when a line trips", "Stops the clock when a relay takes a line out of service. Takes effect once lines trip live; the sample model does not trip lines yet", draft.pauseOnTrip,
         (v) => set("pauseOnTrip", v)),
       radioGroup<Settings["units"]>("Power units", "s1-units", [
         { value: "MW", label: "MW and MWh" },
@@ -197,6 +197,7 @@ export const settingsScreen: Screen = async (ctx) => {
         sizeSample.style.fontSize = `${(14 * v) / 100}px`;
       }),
       sizeSample,
+      h("p", { class: "note" }, "Text size scales the panels and menus. The map keeps its own scale."),
       switchControl("Reduce motion", "Turns off flow animation and moving highlights", draft.reduceMotion, (v) => set("reduceMotion", v)),
     );
 
