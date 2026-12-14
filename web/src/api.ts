@@ -86,6 +86,15 @@ export interface Quote {
   cost: number; parallel: boolean; affordable: boolean; flow_note: string;
 }
 export interface RouteResult { route: string; colony: Colony }
+export type BuildToolId = "house" | "factory" | "solar" | "wind" | "hydro" | "gas" | "battery" | "substation" | "bulldoze";
+export interface BuildQuote {
+  sample: boolean; tool: BuildToolId; title: string; x: number; y: number; opt: string;
+  valid: boolean; reason: string | null;
+  figures: { k: string; v: string }[];
+  effect: { label: string; before: number; after: number; unit: string; loading: boolean }[];
+  cost: number; refund: number; credits_after: number; warning: string | null;
+  curve: number[] | null; target: string | null; note: string;
+}
 
 export class ApiError extends Error {}
 
@@ -129,5 +138,10 @@ export const api = {
   quote: (from: string, to: string, capacity: number) => call<Quote>("GET", "/api/lines/quote", { from, to, capacity }),
   buildLine: (from: string, to: string, capacity: number) =>
     call<{ built: string; colony: Colony }>("POST", "/api/lines", { from, to, capacity }),
+  /** x and y are 0..1 across the map. */
+  buildQuote: (tool: BuildToolId, x: number, y: number, opt?: string) =>
+    call<BuildQuote>("GET", "/api/build/quote", opt ? { tool, x, y, opt } : { tool, x, y }),
+  build: (tool: BuildToolId, x: number, y: number, opt?: string) =>
+    call<{ built: BuildQuote; colony: Colony }>("POST", "/api/build", opt ? { tool, x, y, opt } : { tool, x, y }),
   upgradeLine: (id: string) => call<{ cost: number; colony: Colony }>("POST", "/api/lines/upgrade", { id }),
 };

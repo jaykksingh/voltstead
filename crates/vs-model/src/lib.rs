@@ -4,6 +4,7 @@
 //! Status: the grid numbers are sample values from a fixed flow pattern. The
 //! AC power-flow, dispatch and frequency solvers are planned work.
 
+pub mod build;
 pub mod checksum;
 pub mod colony;
 pub mod curves;

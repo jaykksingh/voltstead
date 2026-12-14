@@ -38,7 +38,7 @@ Everything runs on one machine with no network access. There are no outside Rust
 
 - **Server.** A std-only HTTP/1.1 server (`std::net::TcpListener`) bound to `127.0.0.1:8080` by default.
 - **Static files.** Serves `web/` (the page, styles and compiled `dist/`) with correct content types. Only known file types are served; `..`, hidden segments, backslashes, NUL bytes and symlinks that leave the web root are refused.
-- **Endpoints.** JSON endpoints under `/api/`: `health`, `colony`, `preview?seed=`, `new` (POST, seed/name or scenario), `tick` (POST, minutes), `checksum`, `dispatch`, `events/blackout`, `events/blackout/restore` (POST), `frequency`, `checks`, `scenarios`, `tutorial`, `reports`, `saves` (GET, POST), `saves/load` (POST), `lines/quote`, `lines` (POST, build) and `lines/upgrade` (POST). Saves are kept in memory while the server runs.
+- **Endpoints.** JSON endpoints under `/api/`: `health`, `colony`, `preview?seed=`, `new` (POST, seed/name or scenario), `tick` (POST, minutes), `checksum`, `dispatch`, `events/blackout`, `events/blackout/restore` (POST), `frequency`, `checks`, `scenarios`, `tutorial`, `reports`, `saves` (GET, POST), `saves/load` (POST), `lines/quote`, `lines` (POST, build), `lines/upgrade` (POST), and `build/quote` and `build` (POST) for the placement tools (house, factory, solar, wind, hydro, gas, battery, substation, bulldoze; `build.rs` in vs-model). Saves are kept in memory while the server runs.
 - **Tests.** Unit tests cover request parsing, routing, JSON escaping, generator determinism and path-traversal refusal; an integration test talks to a running server over TCP.
 
 The route table is `ROUTES` in `crates/vs-server/src/app.rs`.

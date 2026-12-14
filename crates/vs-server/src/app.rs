@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use vs_model::build;
 use vs_model::colony::{Colony, DEFAULT_SEED};
 use vs_model::json::{arr, obj, Json};
 use vs_model::screens::{self, RESTORE_START, RESTORE_STEPS};
@@ -181,6 +182,8 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("/api/lines/quote", "GET"),
     ("/api/lines", "POST"),
     ("/api/lines/upgrade", "POST"),
+    ("/api/build/quote", "GET"),
+    ("/api/build", "POST"),
 ];
 
 /// Handles one request: API routes first, then static files.
@@ -362,8 +365,37 @@ fn api(app: &mut App, method: &str, req: &Request) -> Result<Response, Response>
                 ("colony", app.colony.to_json()),
             ]))
         }
+        ("GET", "/api/build/quote") => {
+            let (tool, x, y) = build_params(req)?;
+            ok(build::quote(&app.colony, tool, x, y, req.query_value("opt")).to_json())
+        }
+        ("POST", "/api/build") => {
+            let (tool, x, y) = build_params(req)?;
+            let q = build::apply(&mut app.colony, tool, x, y, req.query_value("opt"))
+                .map_err(|e| Response::error(409, &e))?;
+            ok(obj([
+                ("built", q.to_json()),
+                ("colony", app.colony.to_json()),
+            ]))
+        }
         _ => Response::error(404, "no such endpoint"),
     })
+}
+
+/// Tool id and map position (0..1 on each axis) for the build endpoints.
+fn build_params(req: &Request) -> Result<(build::Tool, f64, f64), Response> {
+    let tool = build::Tool::parse(param(req, "tool")?)
+        .ok_or_else(|| Response::error(400, "unknown tool"))?;
+    let coord = |k: &str| -> Result<f64, Response> {
+        match param(req, k)?.parse::<f64>() {
+            Ok(v) if (0.0..=1.0).contains(&v) => Ok(v),
+            _ => Err(Response::error(
+                400,
+                &format!("{k} must be between 0 and 1"),
+            )),
+        }
+    };
+    Ok((tool, coord("x")?, coord("y")?))
 }
 
 fn clean_name(name: &str) -> Result<String, Response> {
@@ -409,10 +441,10 @@ mod tests {
         let app = Mutex::new(App::new(DEFAULT_SEED));
         for (path, methods) in ROUTES {
             if methods.contains("GET") {
-                let q = if *path == "/api/lines/quote" {
-                    "?from=S4&to=S5"
-                } else {
-                    ""
+                let q = match *path {
+                    "/api/lines/quote" => "?from=S4&to=S5",
+                    "/api/build/quote" => "?tool=house&x=0.45&y=0.55",
+                    _ => "",
                 };
                 let r = call(&app, &format!("GET {path}{q} HTTP/1.1\r\n\r\n"));
                 assert_eq!(r.status, 200, "{path}: {}", body(&r));
@@ -488,6 +520,33 @@ mod tests {
             "POST /api/saves?name=Autosave&replace=1 HTTP/1.1\r\n\r\n",
         );
         assert_eq!(app.lock().unwrap().saves.len(), before);
+    }
+
+    #[test]
+    fn build_endpoints_validate_input() {
+        let app = Mutex::new(App::new(DEFAULT_SEED));
+        for bad in [
+            "GET /api/build/quote?tool=castle&x=0.5&y=0.5 HTTP/1.1\r\n\r\n",
+            "GET /api/build/quote?tool=house&x=2&y=0.5 HTTP/1.1\r\n\r\n",
+            "GET /api/build/quote?tool=house&y=0.5 HTTP/1.1\r\n\r\n",
+        ] {
+            assert_eq!(call(&app, bad).status, 400, "{bad}");
+        }
+        // The sea corner is never a valid place to build.
+        let before = app.lock().unwrap().colony.credits;
+        let r = call(
+            &app,
+            "POST /api/build?tool=house&x=0.01&y=0.01 HTTP/1.1\r\n\r\n",
+        );
+        assert_eq!(r.status, 409);
+        assert_eq!(app.lock().unwrap().colony.credits, before);
+        // A gas plant on land near the gas substation is accepted and paid for.
+        let r = call(
+            &app,
+            "POST /api/build?tool=gas&x=0.66&y=0.72 HTTP/1.1\r\n\r\n",
+        );
+        assert_eq!(r.status, 200, "{}", body(&r));
+        assert!(app.lock().unwrap().colony.credits < before);
     }
 
     #[test]
